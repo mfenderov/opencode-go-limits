@@ -125,6 +125,12 @@ describe("go-limits server plugin", () => {
       { connection: { id: "conn" }, credential: { ...CREDENTIAL, metadata: {} } },
       { connection: { id: "conn" }, credential: { ...CREDENTIAL, metadata: { server: "https://opencode.ai/console" } } },
       { connection: { id: "conn" }, credential: { ...CREDENTIAL, metadata: { orgID: "wrk_test" } } },
+      { connection: { id: "conn" }, credential: { ...CREDENTIAL, metadata: { server: 123, orgID: 456 } } },
+      { connection: { id: "conn" }, credential: { ...CREDENTIAL, metadata: { server: "", orgID: "wrk_test" } } },
+      { connection: { id: "conn" }, credential: { ...CREDENTIAL, metadata: { server: "https://opencode.ai/console", orgID: "" } } },
+      { connection: { id: "conn" }, credential: { ...CREDENTIAL, metadata: { server: "http://opencode.ai/console", orgID: "wrk_test" } } },
+      { connection: { id: "conn" }, credential: { ...CREDENTIAL, metadata: { server: "https://evil.example", orgID: "wrk_test" } } },
+      { connection: { id: "conn" }, credential: { ...CREDENTIAL, access: "" } },
     ]
     for (const options of cases) {
       const stub = await stubFetch(200, BODY)
@@ -164,5 +170,42 @@ describe("go-limits server plugin", () => {
     } finally {
       stub.restore()
     }
+  })
+
+  test("rejects when the billing fetch fails", async () => {
+    const stub = await stubFetch(500, {})
+    try {
+      const { ctx, handlers } = makeContext({ connection: { id: "conn" }, credential: CREDENTIAL })
+      const plugin = await loadPlugin()
+      await plugin.setup(ctx)
+      await expect(handlers().credits({}, { signal: SIGNAL })).rejects.toThrow("console 500")
+    } finally {
+      stub.restore()
+    }
+  })
+
+  test("RPC contract restricts credits output", async () => {
+    const { GoLimitsRpc } = await import("../src/rpc")
+    const definition = GoLimitsRpc as unknown as {
+      methods: {
+        credits: {
+          input: { additionalProperties: boolean }
+          output: {
+            properties: {
+              state: { enum: string[] }
+              available: { type: string }
+            }
+            required: string[]
+            additionalProperties: boolean
+          }
+        }
+      }
+    }
+    const { input, output } = definition.methods.credits
+    expect(input.additionalProperties).toBe(false)
+    expect(output.properties.state.enum).toEqual(["ok", "hidden", "unauthorized"])
+    expect(output.properties.available.type).toBe("number")
+    expect(output.required).toEqual(["state"])
+    expect(output.additionalProperties).toBe(false)
   })
 })

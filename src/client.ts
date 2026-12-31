@@ -13,6 +13,14 @@ function requestSignal(signal: AbortSignal | undefined, timeoutMs: number): Abor
   return signal ? AbortSignal.any([signal, timeout]) : timeout
 }
 
+async function cancelBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel()
+  } catch {
+    // The body may already be closed or locked; nothing to release.
+  }
+}
+
 export async function fetchCredits(
   server: string,
   access: string,
@@ -27,10 +35,17 @@ export async function fetchCredits(
       "x-opencode-org-id": orgID,
     },
     signal: requestSignal(options?.signal, options?.timeoutMs ?? CREDITS_TIMEOUT_MS),
+    redirect: "error",
   })
 
-  if (response.status === 401 || response.status === 403) return { state: "unauthorized" }
-  if (!response.ok) throw new Error(`console ${response.status}`)
+  if (response.status === 401 || response.status === 403) {
+    await cancelBody(response)
+    return { state: "unauthorized" }
+  }
+  if (!response.ok) {
+    await cancelBody(response)
+    throw new Error(`console ${response.status}`)
+  }
 
   const body = (await response.json()) as unknown
   return { state: "ok", credits: readCredits(body) }

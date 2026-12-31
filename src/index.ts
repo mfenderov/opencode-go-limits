@@ -4,6 +4,7 @@ import { fetchCredits } from "./client"
 import { GoLimitsRpc } from "./rpc"
 
 const INTEGRATION_ID = "opencode"
+const ALLOWED_SERVER_HOSTS = new Set(["opencode.ai", "console.opencode.ai"])
 
 interface BillingInput {
   readonly token: string
@@ -14,10 +15,20 @@ interface BillingInput {
 function billingInput(credential: Credential.Value | undefined): BillingInput | undefined {
   if (!credential || credential.type === "external") return undefined
   const token = credential.type === "oauth" ? credential.access : credential.key
+  if (typeof token !== "string" || token.length === 0) return undefined
+
   const server = credential.metadata?.server
   const orgID = credential.metadata?.orgID
-  if (typeof server !== "string" || typeof orgID !== "string") return undefined
-  return { token, server, orgID }
+  if (typeof server !== "string" || typeof orgID !== "string" || orgID.length === 0) return undefined
+
+  let url: URL
+  try {
+    url = new URL(server)
+  } catch {
+    return undefined
+  }
+  if (url.protocol !== "https:" || !ALLOWED_SERVER_HOSTS.has(url.hostname)) return undefined
+  return { token, server: url.toString().replace(/\/+$/, ""), orgID }
 }
 
 export default Plugin.define({

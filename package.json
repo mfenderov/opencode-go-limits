@@ -1,26 +1,44 @@
 {
   "name": "opencode-go-limits",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "OpenCode Go limits and credits sidebar plugin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mfenderov/opencode-go-limits.git"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-go",
+    "usage",
+    "limits"
+  ],
   "type": "module",
   "exports": {
-    ".": "./dist/index.js",
-    "./tui": "./dist/tui.js",
-    "./rpc": "./dist/rpc.js"
+    ".": "./src/index.ts",
+    "./tui": "./src/tui.tsx",
+    "./rpc": "./src/rpc.ts"
   },
   "files": [
-    "dist"
+    "src"
   ],
   "scripts": {
-    "build:dist": "bun build src/index.ts src/tui.tsx src/rpc.ts --target=bun --external @opencode/plugin --external @opencode/plugin/tui --external @opencode/plugin/rpc --external @opentui/core --external @opentui/solid --external solid-js --outdir dist",
+    "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
   "dependencies": {
-    "@opencode/plugin": "latest"
+    "@opencode/plugin": "^2.7.0"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.8.0",
     "@opentui/solid": ">=0.8.0",
-    "solid-js": ">=1.9.0"
+    "solid-js": ">=1.9.12"
+  },
+  "devDependencies": {
+    "@opentui/core": "0.9.19",
+    "@opentui/solid": "0.9.19",
+    "@types/bun": "latest",
+    "solid-js": "1.9.21",
+    "typescript": "latest"
   }
 }

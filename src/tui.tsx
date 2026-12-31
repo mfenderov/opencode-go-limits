@@ -24,6 +24,9 @@ const REFRESH_MS = 60_000
 const [go, setGo] = createSignal<GoMeters>()
 const [credits, setCredits] = createSignal<Credits>()
 
+let warned = false
+let creditsWarned = false
+
 function levelColors(theme: ReturnType<typeof usePlugin>["theme"]): Record<MeterLevel, RGBA> {
   return {
     success: theme.text.feedback.success.base,
@@ -69,8 +72,6 @@ function Panel() {
   const [now, setNow] = createSignal(Date.now())
 
   let alive = true
-  let warned = false
-  let creditsWarned = false
   let timer: ReturnType<typeof setInterval> | undefined
   let off: (() => void) | undefined
 
@@ -136,20 +137,24 @@ function Panel() {
   })
 
   return (
-    <Show when={go()}>
+    <Show when={go() || credits()}>
       <box flexDirection="column">
-        <box flexDirection="row" height={1}>
-          <text fg={ctx.theme.text.base} selectable={false}>
-            <b>OpenCode Go Limits</b>
-          </text>
-          <box flexGrow={1} />
-          <Show when={limited()}>
-            <text fg={ctx.theme.text.feedback.error.base} selectable={false}>
-              limited
-            </text>
-          </Show>
-        </box>
-        <For each={rows()}>{(row) => <MeterLine row={row} />}</For>
+        <Show when={go()}>
+          <box flexDirection="column">
+            <box flexDirection="row" height={1}>
+              <text fg={ctx.theme.text.base} selectable={false}>
+                <b>OpenCode Go Limits</b>
+              </text>
+              <box flexGrow={1} />
+              <Show when={limited()}>
+                <text fg={ctx.theme.text.feedback.error.base} selectable={false}>
+                  limited
+                </text>
+              </Show>
+            </box>
+            <For each={rows()}>{(row) => <MeterLine row={row} />}</For>
+          </box>
+        </Show>
         <Show when={credits()}>
           {(current) => (
             <text fg={ctx.theme.text.base} selectable={false}>

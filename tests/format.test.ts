@@ -73,6 +73,7 @@ describe("barFill", () => {
 describe("formatPercent", () => {
   test("rounds to whole percents", () => {
     expect(formatPercent(0)).toBe("0%")
+    expect(formatPercent(39.4)).toBe("39%")
     expect(formatPercent(39.6)).toBe("40%")
     expect(formatPercent(100)).toBe("100%")
   })
@@ -145,6 +146,12 @@ describe("anyLimited", () => {
       anyLimited(meters({ rolling: { percent: 40, limited: false }, weekly: { limited: false }, monthly: { limited: false } })),
     ).toBe(false)
   })
+
+  test("detects a monthly-only limit", () => {
+    expect(
+      anyLimited(meters({ rolling: { percent: 40, limited: false }, weekly: { limited: false }, monthly: { limited: true } })),
+    ).toBe(true)
+  })
 })
 
 describe("usageGo", () => {
@@ -189,10 +196,11 @@ describe("readCredits", () => {
     ).toEqual({ available: 10 })
   })
 
-  test("accepts numeric micro-cents including zero", () => {
+  test("accepts numeric micro-cents including zero and trimmed strings", () => {
     expect(readCredits({ availableMicroCents: 1000000000 })).toEqual({ available: 10 })
     expect(readCredits({ availableMicroCents: "0" })).toEqual({ available: 0 })
     expect(readCredits({ availableMicroCents: 0 })).toEqual({ available: 0 })
+    expect(readCredits({ availableMicroCents: " 1000000000 " })).toEqual({ available: 10 })
   })
 
   test("returns undefined without valid available credits", () => {
@@ -205,6 +213,8 @@ describe("readCredits", () => {
     expect(readCredits({ availableMicroCents: "" })).toBeUndefined()
     expect(readCredits({ availableMicroCents: "   " })).toBeUndefined()
     expect(readCredits({ availableMicroCents: "0x10" })).toBeUndefined()
+    expect(readCredits({ availableMicroCents: "-1000000000" })).toBeUndefined()
+    expect(readCredits({ availableMicroCents: -1000000000 })).toBeUndefined()
   })
 })
 
@@ -241,8 +251,13 @@ describe("creditsFromOutput", () => {
   test("returns undefined for hidden, unauthorized, and malformed output", () => {
     expect(creditsFromOutput({ state: "hidden" })).toBeUndefined()
     expect(creditsFromOutput({ state: "unauthorized" })).toBeUndefined()
+    expect(creditsFromOutput({ state: "hidden", available: 10 })).toBeUndefined()
+    expect(creditsFromOutput({ state: "unauthorized", available: 10 })).toBeUndefined()
     expect(creditsFromOutput({ state: "ok" })).toBeUndefined()
     expect(creditsFromOutput({ state: "ok", available: "10" })).toBeUndefined()
+    expect(creditsFromOutput({ state: "ok", available: Number.NaN })).toBeUndefined()
+    expect(creditsFromOutput({ state: "ok", available: Number.POSITIVE_INFINITY })).toBeUndefined()
+    expect(creditsFromOutput({ state: "ok", available: -10 })).toBeUndefined()
     expect(creditsFromOutput({ state: "ok", available: 10, dailySpend: "2" })).toEqual({ available: 10 })
     expect(creditsFromOutput(null)).toBeUndefined()
   })

@@ -111,7 +111,7 @@ function microCentsToDollars(value: unknown): number | undefined {
     return undefined
   }
   const microCents = Number(value)
-  if (!Number.isFinite(microCents)) return undefined
+  if (!Number.isFinite(microCents) || microCents < 0) return undefined
   return microCents / MICRO_CENTS_PER_DOLLAR
 }
 
@@ -133,6 +133,6 @@ export function formatCredits(credits: Credits): string {
 export function creditsFromOutput(output: unknown): Credits | undefined {
   const value = record(output)
   if (!value || value.state !== "ok" || typeof value.available !== "number") return undefined
-  if (!Number.isFinite(value.available)) return undefined
+  if (!Number.isFinite(value.available) || value.available < 0) return undefined
   return { available: value.available }
 }

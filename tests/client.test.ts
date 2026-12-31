@@ -36,6 +36,7 @@ describe("fetchCredits", () => {
     expect(headers.Authorization).toBe(`Bearer ${TOKEN}`)
     expect(headers["x-opencode-org-id"]).toBe(ORG)
     expect(headers.Accept).toBe("application/json")
+    expect(seen[0]?.init?.redirect).toBe("error")
     expect(outcome).toEqual({ state: "ok", credits: { available: 10 } })
   })
 
@@ -58,8 +59,10 @@ describe("fetchCredits", () => {
   })
 
   test("rejects on other statuses and on a non-JSON body", async () => {
-    const { fetch } = responder(500, {})
-    await expect(fetchCredits(SERVER, TOKEN, ORG, { fetch })).rejects.toThrow("console 500")
+    for (const status of [404, 429, 500]) {
+      const { fetch } = responder(status, {})
+      await expect(fetchCredits(SERVER, TOKEN, ORG, { fetch })).rejects.toThrow(`console ${status}`)
+    }
 
     const bad: Fetch = async () => new Response("not json", { status: 200 })
     await expect(fetchCredits(SERVER, TOKEN, ORG, { fetch: bad })).rejects.toThrow()
@@ -85,5 +88,16 @@ describe("fetchCredits", () => {
     }
     await expect(fetchCredits(SERVER, TOKEN, ORG, { fetch, timeoutMs: 10 })).rejects.toThrow("aborted")
     expect(signal?.aborted).toBe(true)
+  })
+
+  test("keeps the timeout armed when a caller signal is present", async () => {
+    const controller = new AbortController()
+    const fetch: Fetch = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")))
+      })
+    await expect(
+      fetchCredits(SERVER, TOKEN, ORG, { fetch, signal: controller.signal, timeoutMs: 10 }),
+    ).rejects.toThrow("aborted")
   })
 })
