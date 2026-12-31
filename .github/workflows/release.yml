@@ -5,16 +5,22 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
+  verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.5.0
       - name: Verify tag matches package version
@@ -23,25 +29,51 @@ jobs:
           test "v$version" = "$GITHUB_REF_NAME"
       - name: Verify tag is on main
         run: git merge-base --is-ancestor HEAD origin/main
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
       - run: bun test
-      - run: bun run build:dist
-      - name: Verify dist is up to date
-        run: test -z "$(git status --porcelain -- dist)"
-      - name: Move latest branch
-        run: git push origin HEAD:refs/heads/latest
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes=$(printf '%s\n' \
-            "Install latest stable:" \
-            "opencode plugin add github:mfenderov/opencode-go-limits#latest" \
-            "" \
-            "Pin this release:" \
-            "opencode plugin add github:mfenderov/opencode-go-limits#${GITHUB_REF_NAME}" \
-            "")
+          cat > release-notes.md <<'EOF'
+          OpenCode V2 plugin. Requires an active OpenCode connection (`/connect` -> OpenCode).
+
+          If a local copy exists at `~/.config/opencode/plugins/go-limits` or `.opencode/plugins/go-limits`, remove it first. Both share plugin ID `go-limits`.
+
+          Install latest stable:
+          ```sh
+          opencode plugin add github:mfenderov/opencode-go-limits#latest
+          ```
+
+          Pin this release:
+          ```sh
+          opencode plugin add github:mfenderov/opencode-go-limits#__TAG__
+          ```
+
+          Verify:
+          ```sh
+          opencode plugin list | grep go-limits
+          ```
+          EOF
+          sed -i "s/__TAG__/${GITHUB_REF_NAME}/" release-notes.md
           gh release create "$GITHUB_REF_NAME" \
             --title "$GITHUB_REF_NAME" \
             --verify-tag \
             --generate-notes \
-            --notes "$notes"
+            --notes-file release-notes.md
+      - name: Move latest branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/latest
