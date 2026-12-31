@@ -32,4 +32,16 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          notes=$(printf '%s\n' \
+            "Install latest stable:" \
+            "opencode plugin add github:mfenderov/opencode-go-limits#latest" \
+            "" \
+            "Pin this release:" \
+            "opencode plugin add github:mfenderov/opencode-go-limits#${GITHUB_REF_NAME}" \
+            "")
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --generate-notes \
+            --notes "$notes"
