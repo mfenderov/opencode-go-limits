@@ -26,7 +26,7 @@ opencode plugin list | grep go-limits
 Expected row (version is the installed commit):
 
 ```text
-go-limits             7904659           github:mfenderov/opencode-go-limits#latest
+go-limits             <commit>          github:mfenderov/opencode-go-limits#latest
 ```
 
 The sidebar footer shows an `OpenCode Go Limits` block. The `Credits $X.XX` row appears only with an active OpenCode connection and a valid Console balance.
@@ -36,7 +36,7 @@ The sidebar footer shows an `OpenCode Go Limits` block. The `Credits $X.XX` row 
 Pinned release (fixed, no auto-update):
 
 ```sh
-opencode plugin add github:mfenderov/opencode-go-limits#v0.2.1
+opencode plugin add github:mfenderov/opencode-go-limits#v0.2.2
 ```
 
 Development branch (auto-updates, may break):
