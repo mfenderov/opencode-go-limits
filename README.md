@@ -4,9 +4,11 @@ OpenCode plugin that shows OpenCode Go limits and available credits in the sideb
 
 ## Install
 
+Latest stable:
+
 ```sh
 rm -rf ~/.config/opencode/plugins/go-limits
-opencode plugin add github:mfenderov/opencode-go-limits#main
+opencode plugin add github:mfenderov/opencode-go-limits#latest
 ```
 
 Requires OpenCode V2 and an active `opencode` connection. Verify with:
@@ -15,7 +17,9 @@ Requires OpenCode V2 and an active `opencode` connection. Verify with:
 opencode plugin list | grep go-limits
 ```
 
-Pinned release: `opencode plugin add github:mfenderov/opencode-go-limits#v0.1.0`
+Pinned release: `opencode plugin add github:mfenderov/opencode-go-limits#v0.1.1`
+
+Development branch: `github:mfenderov/opencode-go-limits#main`
 
 ## Development
 
