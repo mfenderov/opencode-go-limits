@@ -32,7 +32,7 @@ Requires OpenCode V2 and an active `opencode` integration connection. Remove any
 
 ```sh
 bun test
-bun run build
+bun run build:dist
 ```
 
 Build output is committed in `dist/` so installs from Git need no build step.

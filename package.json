@@ -12,7 +12,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "bun build src/index.ts src/tui.tsx src/rpc.ts --target=bun --external @opencode/plugin --external @opencode/plugin/tui --external @opencode/plugin/rpc --external @opentui/core --external @opentui/solid --external solid-js --outdir dist",
+    "build:dist": "bun build src/index.ts src/tui.tsx src/rpc.ts --target=bun --external @opencode/plugin --external @opencode/plugin/tui --external @opencode/plugin/rpc --external @opentui/core --external @opentui/solid --external solid-js --outdir dist",
     "test": "bun test"
   },
   "dependencies": {
