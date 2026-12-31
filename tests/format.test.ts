@@ -12,6 +12,8 @@ import {
   meterRows,
   nextSnapshot,
   readCredits,
+  sameCredits,
+  sameGoMeters,
   usageGo,
   type Credits,
   type GoMeters,
@@ -192,6 +194,14 @@ describe("nextSnapshot", () => {
     expect(nextSnapshot(go, { ok: false })).toBe(go)
     expect(nextSnapshot(credits, { ok: false })).toBe(credits)
     expect(nextSnapshot(undefined, { ok: false })).toBeUndefined()
+  })
+
+  test("keeps the previous reference when equal", () => {
+    const same = meters()
+    expect(nextSnapshot(go, { ok: true, value: same }, sameGoMeters)).toBe(go)
+    expect(nextSnapshot(credits, { ok: true, value: { available: 10 } }, sameCredits)).toBe(credits)
+    expect(nextSnapshot(go, { ok: true, value: meters({ weekly: { percent: 41 } }) }, sameGoMeters)).not.toBe(go)
+    expect(nextSnapshot(credits, { ok: true, value: { available: 11 } }, sameCredits)).not.toBe(credits)
   })
 })
 

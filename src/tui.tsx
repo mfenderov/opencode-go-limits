@@ -9,6 +9,8 @@ import {
   formatCredits,
   meterRows,
   nextSnapshot,
+  sameCredits,
+  sameGoMeters,
   usageGo,
   type Credits,
   type GoMeters,
@@ -20,6 +22,7 @@ import { singleFlight } from "./single-flight"
 
 const REFRESH_MS = 60_000
 const LIMITS_TIMEOUT_MS = 10_000
+const TURN_REFRESH_DELAY_MS = 250
 
 // Module scope keeps the last meters across panel remounts, such as session tab switches.
 const [go, setGo] = createSignal<GoMeters>()
@@ -74,6 +77,7 @@ function Panel() {
 
   let alive = true
   let timer: ReturnType<typeof setInterval> | undefined
+  let pendingTurn: ReturnType<typeof setTimeout> | undefined
   let off: (() => void) | undefined
 
   const refresh = singleFlight(async () => {
@@ -83,8 +87,7 @@ function Panel() {
         { signal: AbortSignal.timeout(LIMITS_TIMEOUT_MS) },
       )
       if (!alive) return
-      setGo((previous) => nextSnapshot(previous, { ok: true, value: usageGo(output) }))
-      setNow(Date.now())
+      setGo((previous) => nextSnapshot(previous, { ok: true, value: usageGo(output) }, sameGoMeters))
     } catch (error) {
       if (!alive) return
       setGo((previous) => nextSnapshot(previous, { ok: false }))
@@ -99,7 +102,9 @@ function Panel() {
     try {
       const output = await rpc.credits({})
       if (!alive) return
-      setCredits((previous) => nextSnapshot(previous, { ok: true, value: creditsFromOutput(output) }))
+      setCredits((previous) =>
+        nextSnapshot(previous, { ok: true, value: creditsFromOutput(output) }, sameCredits),
+      )
     } catch (error) {
       if (!alive) return
       setCredits((previous) => nextSnapshot(previous, { ok: false }))
@@ -119,14 +124,19 @@ function Panel() {
       void refreshCredits()
     }, REFRESH_MS)
     off = ctx.data.on("session.execution.succeeded", () => {
-      void refresh()
-      void refreshCredits()
+      if (pendingTurn) return
+      pendingTurn = setTimeout(() => {
+        pendingTurn = undefined
+        void refresh()
+        void refreshCredits()
+      }, TURN_REFRESH_DELAY_MS)
     })
   })
 
   onCleanup(() => {
     alive = false
     if (timer) clearInterval(timer)
+    if (pendingTurn) clearTimeout(pendingTurn)
     off?.()
   })
 

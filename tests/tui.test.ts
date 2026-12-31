@@ -137,7 +137,7 @@ describe("go-limits TUI", () => {
     }
   })
 
-  test("refreshes meters and credits after a turn", async () => {
+  test("coalesces turn events and refreshes meters and credits", async () => {
     reset()
     limitsResult = { data: { go } }
     const render = await loadRender()
@@ -145,17 +145,48 @@ describe("go-limits TUI", () => {
     try {
       await setup.waitForFrame((text) => text.includes("60%"))
       expect(eventHandlers.length).toBeGreaterThan(0)
+      const limitsBefore = limitsCalls.length
+      const creditsBefore = creditsCalls
 
       limitsResult = { data: { go: { ...go, weekly: { ...go.weekly, percent: 70 } } } }
       creditsResult = { state: "ok", available: 5 }
-      for (const handler of eventHandlers) handler()
+      for (const handler of eventHandlers) {
+        handler()
+        handler()
+        handler()
+      }
 
-      const frame = await setup.waitForFrame(
-        (text) => text.includes("70%") && text.includes("Credits $5.00"),
+      await waitUntil(
+        () =>
+          setup.captureCharFrame().includes("70%") &&
+          setup.captureCharFrame().includes("Credits $5.00"),
       )
-      expect(frame).toContain("OpenCode Go Limits")
+      expect(limitsCalls.length).toBe(limitsBefore + 1)
+      expect(creditsCalls).toBe(creditsBefore + 1)
+      expect(setup.captureCharFrame()).toContain("OpenCode Go Limits")
     } finally {
       await setup.dispose()
+    }
+  })
+
+  test("cancels a pending turn refresh on unmount", async () => {
+    reset()
+    limitsResult = { data: { go } }
+    const render = await loadRender()
+    const setup = await testRender(() => render() as never, { width: 60, height: 10 })
+    let disposed = false
+    try {
+      await setup.waitForFrame((text) => text.includes("60%"))
+      const limitsBefore = limitsCalls.length
+      const creditsBefore = creditsCalls
+      for (const handler of eventHandlers) handler()
+      await setup.dispose()
+      disposed = true
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      expect(limitsCalls.length).toBe(limitsBefore)
+      expect(creditsCalls).toBe(creditsBefore)
+    } finally {
+      if (!disposed) await setup.dispose()
     }
   })
 

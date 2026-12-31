@@ -17,11 +17,12 @@ Requirements: OpenCode V2 (`opencode --version`), active OpenCode connection (`/
    ```
    Expected specifier: `github:mfenderov/opencode-go-limits#latest`.
 
-Use `#main` only if the user explicitly asks for the development branch. Pinned release: `#v0.2.2`. See `README.md` for channels, updates, and troubleshooting.
+Use `#main` only if the user explicitly asks for the development branch. Pinned release: `#v0.2.3`. See `README.md` for channels, updates, and troubleshooting.
 
 ## Repository work
 
-- Run `bun install`, `bun run typecheck`, `bun test`.
+- Run `bun run setup:dev`, `bun run typecheck`, `bun test`.
+- Keep the root `package.json` free of `dependencies`, `peerDependencies`, and `devDependencies`: OpenCode installs a git plugin's dependency tree into its cache. Dev tooling lives in `dev/package.json`.
 - Export source entrypoints (`src/*.ts`, `src/tui.tsx`); do not add a compiled `dist/` bundle — OpenCode compiles TSX with the Solid transform at load time.
 - Keep `src/` and `tests/` in sync; CI runs typecheck and tests.
 - Release: bump `version` in `package.json` and the pinned tag in `README.md`, commit on `main`, then push tag `vX.Y.Z`. The Release workflow verifies, tests, creates the GitHub Release, and moves `latest`.

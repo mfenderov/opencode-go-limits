@@ -36,7 +36,7 @@ The sidebar footer shows an `OpenCode Go Limits` block. The `Credits $X.XX` row 
 Pinned release (fixed, no auto-update):
 
 ```sh
-opencode plugin add github:mfenderov/opencode-go-limits#v0.2.2
+opencode plugin add github:mfenderov/opencode-go-limits#v0.2.3
 ```
 
 Development branch (auto-updates, may break):
@@ -59,10 +59,10 @@ opencode plugin remove github:mfenderov/opencode-go-limits#latest
 
 ## Development
 
-Requires Bun 1.5.0. Source is exported directly; there is no build step.
+Requires Bun 1.5.0. Source is exported directly; there is no build step. The published plugin has zero dependencies; dev tooling lives in `dev/`.
 
 ```sh
-bun install
+bun run setup:dev
 bun run typecheck
 bun test
 ```

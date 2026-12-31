@@ -89,8 +89,24 @@ export function usageGo(result: { data?: { go?: unknown } | null } | null | unde
 export function nextSnapshot<T>(
   previous: T | undefined,
   result: { ok: true; value: T | undefined } | { ok: false },
+  equals?: (previous: T, next: T) => boolean,
 ): T | undefined {
-  return result.ok ? result.value : previous
+  if (!result.ok) return previous
+  const next = result.value
+  if (previous !== undefined && next !== undefined && equals?.(previous, next)) return previous
+  return next
+}
+
+export function sameGoMeters(previous: GoMeters, next: GoMeters): boolean {
+  return METER_LABELS.every(([key]) => {
+    const a = previous[key]
+    const b = next[key]
+    return a.percent === b.percent && a.limited === b.limited && a.resetsAt === b.resetsAt
+  })
+}
+
+export function sameCredits(previous: Credits, next: Credits): boolean {
+  return previous.available === next.available
 }
 
 /** Available credits in US dollars. */
