@@ -17,7 +17,7 @@ Requires OpenCode V2 and an active `opencode` connection. Verify with:
 opencode plugin list | grep go-limits
 ```
 
-Pinned release: `opencode plugin add github:mfenderov/opencode-go-limits#v0.1.1`
+Pinned release: `opencode plugin add github:mfenderov/opencode-go-limits#v0.1.2`
 
 Development branch: `github:mfenderov/opencode-go-limits#main`
 
