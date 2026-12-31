@@ -82,8 +82,8 @@ export function anyLimited(go: GoMeters): boolean {
   return METER_LABELS.some(([key]) => go[key].limited)
 }
 
-export function usageGo(result: { data?: { go?: GoMeters } | null } | null | undefined): GoMeters | undefined {
-  return result?.data?.go ?? undefined
+export function usageGo(result: { data?: { go?: unknown } | null } | null | undefined): GoMeters | undefined {
+  return readGoMeters(result?.data?.go)
 }
 
 export function nextSnapshot<T>(
@@ -102,6 +102,22 @@ const MICRO_CENTS_PER_DOLLAR = 100_000_000
 
 function record(value: unknown): Record<string, unknown> | undefined {
   if (typeof value === "object" && value !== null) return value as Record<string, unknown>
+}
+
+function readMeter(value: unknown): Meter | undefined {
+  const meter = record(value)
+  if (!meter) return undefined
+  if (typeof meter.percent !== "number" || !Number.isFinite(meter.percent)) return undefined
+  if (typeof meter.limited !== "boolean") return undefined
+  if (typeof meter.resetsAt !== "number" || !Number.isFinite(meter.resetsAt)) return undefined
+  return { percent: meter.percent, limited: meter.limited, resetsAt: meter.resetsAt }
+}
+
+function readGoMeters(value: unknown): GoMeters | undefined {
+  const go = record(value)
+  if (!go) return undefined
+  if (!readMeter(go.rolling) || !readMeter(go.weekly) || !readMeter(go.monthly)) return undefined
+  return go as unknown as GoMeters
 }
 
 function microCentsToDollars(value: unknown): number | undefined {

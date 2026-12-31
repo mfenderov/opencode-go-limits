@@ -19,6 +19,7 @@ import { GoLimitsRpc } from "./rpc"
 import { singleFlight } from "./single-flight"
 
 const REFRESH_MS = 60_000
+const LIMITS_TIMEOUT_MS = 10_000
 
 // Module scope keeps the last meters across panel remounts, such as session tab switches.
 const [go, setGo] = createSignal<GoMeters>()
@@ -77,7 +78,10 @@ function Panel() {
 
   const refresh = singleFlight(async () => {
     try {
-      const output = await ctx.client.experimental.usage.limits({ location: ctx.location })
+      const output = await ctx.client.experimental.usage.limits(
+        { location: ctx.location },
+        { signal: AbortSignal.timeout(LIMITS_TIMEOUT_MS) },
+      )
       if (!alive) return
       setGo((previous) => nextSnapshot(previous, { ok: true, value: usageGo(output) }))
       setNow(Date.now())

@@ -36,7 +36,7 @@ The sidebar footer shows an `OpenCode Go Limits` block. The `Credits $X.XX` row 
 Pinned release (fixed, no auto-update):
 
 ```sh
-opencode plugin add github:mfenderov/opencode-go-limits#v0.2.0
+opencode plugin add github:mfenderov/opencode-go-limits#v0.2.1
 ```
 
 Development branch (auto-updates, may break):
@@ -66,3 +66,7 @@ bun install
 bun run typecheck
 bun test
 ```
+
+## License
+
+MIT

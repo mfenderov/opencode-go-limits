@@ -8,8 +8,16 @@ const go = {
   monthly: { percent: 100, limited: true, resetsAt: now + 864_000_000 },
 }
 
-let limitsCalls = 0
+type LimitsCall = { input: unknown; options?: { signal?: AbortSignal } }
+
+let limitsResult: unknown = { data: {} }
+let limitsError: Error | undefined
+let creditsResult: unknown = { state: "ok", available: 10 }
+let creditsError: Error | undefined
+let limitsCalls: LimitsCall[] = []
 let creditsCalls = 0
+let eventHandlers: Array<() => void> = []
+let unsubscribed = 0
 
 const context = {
   theme: {
@@ -28,21 +36,28 @@ const context = {
   client: {
     experimental: {
       usage: {
-        limits: async () => {
-          limitsCalls++
-          return { data: { go } }
+        limits: async (input: unknown, options?: { signal?: AbortSignal }) => {
+          limitsCalls.push({ input, options })
+          if (limitsError) throw limitsError
+          return limitsResult
         },
       },
     },
     rpc: () => ({
       credits: async () => {
         creditsCalls++
-        return { state: "ok", available: 10 }
+        if (creditsError) throw creditsError
+        return creditsResult
       },
     }),
   },
   data: {
-    on: () => () => {},
+    on: (_type: string, handler: () => void) => {
+      eventHandlers.push(handler)
+      return () => {
+        unsubscribed++
+      }
+    },
   },
 }
 
@@ -51,33 +66,133 @@ mock.module("@opencode/plugin/tui", () => ({
   usePlugin: () => context,
 }))
 
-describe("go-limits TUI", () => {
-  test("renders meters and credits after async loads", async () => {
-    const mod = await import("../src/tui")
-    const plugin = mod.default as { setup: (ctx: unknown) => unknown }
-    let render: (() => unknown) | undefined
-    plugin.setup({
-      ui: {
-        slot: (input: { render: () => unknown }) => {
-          render = input.render
-          return () => {}
-        },
-      },
-    } as unknown)
+function reset() {
+  limitsResult = { data: {} }
+  limitsError = undefined
+  creditsResult = { state: "ok", available: 10 }
+  creditsError = undefined
+  limitsCalls = []
+  creditsCalls = 0
+  eventHandlers = []
+  unsubscribed = 0
+}
 
-    expect(render).toBeDefined()
-    const setup = await testRender(() => render!() as never, { width: 60, height: 10 })
+async function loadRender() {
+  const mod = await import("../src/tui")
+  const plugin = mod.default as { setup: (ctx: unknown) => unknown }
+  let render: (() => unknown) | undefined
+  plugin.setup({
+    ui: {
+      slot: (input: { render: () => unknown }) => {
+        render = input.render
+        return () => {}
+      },
+    },
+  } as unknown)
+  if (!render) throw new Error("render not registered")
+  return render
+}
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 2000) {
+  const start = Date.now()
+  while (!predicate()) {
+    if (Date.now() - start > timeoutMs) throw new Error("timed out waiting for condition")
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
+describe("go-limits TUI", () => {
+  test("renders credits alone without Go meters", async () => {
+    reset()
+    const render = await loadRender()
+    const setup = await testRender(() => render() as never, { width: 60, height: 10 })
+    try {
+      const frame = await setup.waitForFrame((text) => text.includes("Credits $10.00"))
+      expect(frame).not.toContain("OpenCode Go Limits")
+      expect(limitsCalls[0]?.input).toEqual({ location: context.location })
+      expect(limitsCalls[0]?.options?.signal).toBeInstanceOf(AbortSignal)
+      expect(creditsCalls).toBeGreaterThan(0)
+    } finally {
+      await setup.dispose()
+    }
+    expect(unsubscribed).toBeGreaterThan(0)
+  })
+
+  test("renders meters and credits after async loads", async () => {
+    reset()
+    limitsResult = { data: { go } }
+    const render = await loadRender()
+    const setup = await testRender(() => render() as never, { width: 60, height: 10 })
     try {
       const frame = await setup.waitForFrame((text) => text.includes("Credits $10.00"))
       expect(frame).toContain("OpenCode Go Limits")
       expect(frame).toContain("5h")
       expect(frame).toContain("Week")
       expect(frame).toContain("Month")
-      expect(frame).toContain("Credits $10.00")
-      expect(limitsCalls).toBeGreaterThan(0)
+      expect(frame).toContain("limited")
+      expect(limitsCalls.length).toBeGreaterThan(0)
       expect(creditsCalls).toBeGreaterThan(0)
     } finally {
       await setup.dispose()
+    }
+  })
+
+  test("refreshes meters and credits after a turn", async () => {
+    reset()
+    limitsResult = { data: { go } }
+    const render = await loadRender()
+    const setup = await testRender(() => render() as never, { width: 60, height: 10 })
+    try {
+      await setup.waitForFrame((text) => text.includes("60%"))
+      expect(eventHandlers.length).toBeGreaterThan(0)
+
+      limitsResult = { data: { go: { ...go, weekly: { ...go.weekly, percent: 70 } } } }
+      creditsResult = { state: "ok", available: 5 }
+      for (const handler of eventHandlers) handler()
+
+      const frame = await setup.waitForFrame(
+        (text) => text.includes("70%") && text.includes("Credits $5.00"),
+      )
+      expect(frame).toContain("OpenCode Go Limits")
+    } finally {
+      await setup.dispose()
+    }
+  })
+
+  test("warns once per failure across remounts", async () => {
+    reset()
+    limitsError = new Error("limits down")
+    creditsError = new Error("credits down")
+    const warnings: unknown[][] = []
+    const original = console.warn
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args)
+    }
+    const countWarnings = (needle: string) =>
+      warnings.filter((args) => String(args[0]).includes(needle)).length
+    try {
+      const render = await loadRender()
+      const setup = await testRender(() => render() as never, { width: 60, height: 10 })
+      try {
+        await waitUntil(() => warnings.length >= 2)
+        for (const handler of eventHandlers) handler()
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(countWarnings("usage limits")).toBe(1)
+        expect(countWarnings("credits")).toBe(1)
+      } finally {
+        await setup.dispose()
+      }
+
+      eventHandlers = []
+      const remount = await testRender(() => render() as never, { width: 60, height: 10 })
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        expect(warnings.length).toBe(2)
+      } finally {
+        await remount.dispose()
+      }
+    } finally {
+      console.warn = original
     }
   })
 })

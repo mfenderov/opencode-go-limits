@@ -166,6 +166,16 @@ describe("usageGo", () => {
     expect(usageGo({ data: null })).toBeUndefined()
     expect(usageGo({ data: {} })).toBeUndefined()
   })
+
+  test("rejects malformed Go meter shapes", () => {
+    const base = meters()
+    expect(usageGo({ data: { go: null } })).toBeUndefined()
+    expect(usageGo({ data: { go: {} } })).toBeUndefined()
+    expect(usageGo({ data: { go: { ...base, monthly: undefined } } })).toBeUndefined()
+    expect(usageGo({ data: { go: { ...base, rolling: { ...base.rolling, percent: Number.NaN } } } })).toBeUndefined()
+    expect(usageGo({ data: { go: { ...base, weekly: { ...base.weekly, limited: "no" } } } })).toBeUndefined()
+    expect(usageGo({ data: { go: { ...base, monthly: { ...base.monthly, resetsAt: "soon" } } } })).toBeUndefined()
+  })
 })
 
 describe("nextSnapshot", () => {

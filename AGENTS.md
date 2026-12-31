@@ -17,7 +17,7 @@ Requirements: OpenCode V2 (`opencode --version`), active OpenCode connection (`/
    ```
    Expected specifier: `github:mfenderov/opencode-go-limits#latest`.
 
-Use `#main` only if the user explicitly asks for the development branch. Pinned release: `#v0.2.0`. See `README.md` for channels, updates, and troubleshooting.
+Use `#main` only if the user explicitly asks for the development branch. Pinned release: `#v0.2.1`. See `README.md` for channels, updates, and troubleshooting.
 
 ## Repository work
 
